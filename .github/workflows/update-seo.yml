@@ -1,0 +1,44 @@
+name: Update WordPress SEO Listing
+
+on: [workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install SVN
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y subversion
+
+      - name: Verify readme
+        run: |
+          grep -E '^Stable tag: *1\.0\.2[[:space:]]*$' readme.txt
+          grep -F '== Description ==' readme.txt
+          grep -F '== Frequently Asked Questions ==' readme.txt
+
+      - name: Update listing only
+        env:
+          SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+        run: |
+          set -e
+          svn checkout https://plugins.svn.wordpress.org/benjamin-marc-seo-checker wp-svn
+          test -f wp-svn/trunk/readme.txt
+          test -f wp-svn/tags/1.0.2/readme.txt
+          grep -E '^Stable tag: *1\.0\.2[[:space:]]*$' wp-svn/trunk/readme.txt
+          cp readme.txt wp-svn/trunk/readme.txt
+          cp readme.txt wp-svn/tags/1.0.2/readme.txt
+          cd wp-svn
+          svn status
+          svn commit trunk/readme.txt tags/1.0.2/readme.txt \
+            -m "Update plugin description, SEO keywords and FAQs" \
+            --username "$SVN_USERNAME" \
+            --password "$SVN_PASSWORD" \
+            --non-interactive --no-auth-cache
