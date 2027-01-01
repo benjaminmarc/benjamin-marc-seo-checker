@@ -1,0 +1,38 @@
+name: Update WordPress Artwork
+on: [workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  artwork:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare WordPress directory artwork
+        run: |
+          set -eu
+          if ! command -v svn; then
+            sudo apt-get update
+            sudo apt-get install -y subversion
+          fi
+          svn checkout https://plugins.svn.wordpress.org/benjamin-marc-seo-checker wp-svn
+          test -d wp-svn/assets || svn mkdir wp-svn/assets
+          for size in banner-772x250 banner-1544x500 icon-128x128 icon-256x256; do
+            file="assets/$size.png"
+            test -f "$file" && test ! -L "$file" || exit 1
+            cp "$file" "wp-svn/assets/$size.png"
+            svn add --force "wp-svn/assets/$size.png"
+          done
+          svn status wp-svn/assets
+      - name: Publish four images only
+        env:
+          SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+        run: |
+          set -eu
+          cd wp-svn/assets
+          printf '%s\n' "$SVN_PASSWORD" | svn commit . \
+            -m "Update Benjamin Marc SEO Checker banner and icon" \
+            --username "$SVN_USERNAME" --password-from-stdin --non-interactive --no-auth-cache
